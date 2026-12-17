@@ -21,6 +21,15 @@ const app = express();
 
 app.set('trust proxy', 1);
 
+// Health check endpoint. It is registered before any middleware
+// (helmet, cors, rate limiters, auth) so external probes are never rejected.
+const healthHandler = (req, res) => {
+  res.status(200).json({ status: 'ok', uptime: process.uptime() });
+};
+app.get('/health', healthHandler);
+// Keep the legacy /api/health path with the same handler/response.
+app.get('/api/health', healthHandler);
+
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors({
   origin: (origin, cb) => {
@@ -40,10 +49,6 @@ app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 app.use('/uploads', express.static(path.join(__dirname, '..', env.upload.dir)));
 
 app.use(generalLimiter);
-
-app.get('/api/health', (req, res) => {
-  res.json({ success: true, message: 'API running', timestamp: new Date().toISOString() });
-});
 
 app.use('/api/auth', authRoutes);
 app.use('/api/campaigns', campaignRoutes);
